@@ -46,6 +46,17 @@ write_inertial_dipoles = false
 # and the matching zeroed inertial energy file above.
 # potential_basis = "normal_mode_inertial"
 
+[zero_temperature]
+# Additional stationary-Hamiltonian contribution in frequency-dependent PCM.
+# K_d, BO-sol, SS-pol, the inertial reference and cavity work are unchanged.
+enabled = true
+# omega_max = 7.0 # Hartree; omit for automatic optical-frequency bounds.
+# cache_dir = "./pcm_pole_cache" # Share only validated keyed pole caches.
+grid_real = 72
+grid_imag = 12
+refinements = 3
+max_refinements = 5
+
 [postprocess]
 output_dir = "./figure_tables"
 dipoles = "/path/to/ci_mut.inp"

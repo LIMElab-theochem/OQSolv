@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import math
 from pathlib import Path
 import tomllib
 
@@ -92,6 +93,47 @@ class SafetyConfig:
 
 
 @dataclass(slots=True)
+class ZeroTemperatureConfig:
+    enabled: bool = True
+    omega_max: float | None = None
+    grid_real: int = 72
+    grid_imag: int = 12
+    refinements: int = 3
+    max_refinements: int = 5
+    max_domain_expansions: int = 2
+    grid_shift: float = -0.23
+    local_refinements: int = 3
+    edge_atol: float = 1e-7
+    edge_rtol: float = 1e-7
+    edge_max_panels: int = 1024
+    integer_tol: float = 1e-6
+    position_tol: float = 1e-10
+    residual_tol: float = 1e-9
+    cache_dir: Path | None = None
+
+    def __post_init__(self):
+        if not isinstance(self.enabled,bool):
+            raise ValueError('zero_temperature.enabled must be boolean.')
+        if self.omega_max is not None and (not math.isfinite(self.omega_max) or self.omega_max<=0):
+            raise ValueError('zero_temperature.omega_max must be positive and finite.')
+        for name,minimum in [('grid_real',2),('grid_imag',2),('refinements',2),
+                             ('max_refinements',2),('max_domain_expansions',0),
+                             ('local_refinements',0),('edge_max_panels',4)]:
+            value=getattr(self,name)
+            if type(value) is not int or value<minimum:
+                raise ValueError(f'zero_temperature.{name} must be an integer >= {minimum}.')
+        if self.max_refinements<self.refinements:
+            raise ValueError('zero_temperature.max_refinements must be >= refinements.')
+        for name in ['edge_atol','integer_tol','position_tol','residual_tol']:
+            if not math.isfinite(getattr(self,name)) or getattr(self,name)<=0:
+                raise ValueError(f'zero_temperature.{name} must be positive and finite.')
+        if not math.isfinite(self.edge_rtol) or self.edge_rtol<0 or not -.5<self.grid_shift<.5:
+            raise ValueError('Invalid zero-temperature relative tolerance or grid shift.')
+        if self.integer_tol>=.25:
+            raise ValueError('zero_temperature.integer_tol must be less than 0.25.')
+
+
+@dataclass(slots=True)
 class AppConfig:
     paths: PathsConfig
     problem: ProblemConfig
@@ -99,6 +141,7 @@ class AppConfig:
     dielectric: DielectricConfig
     postprocess: PostprocessConfig
     safety: SafetyConfig
+    zero_temperature: ZeroTemperatureConfig = field(default_factory=ZeroTemperatureConfig)
 
 
 def validate_runtime_dimensions(problem: ProblemConfig) -> None:
@@ -220,6 +263,9 @@ def load_config(path: str | Path) -> AppConfig:
             "`execution.potential_basis = normal_mode_inertial`."
         )
 
+    zero_data=dict(data.get('zero_temperature',{}))
+    if zero_data.get('cache_dir') is not None:
+        zero_data['cache_dir']=Path(zero_data['cache_dir'])
     config = AppConfig(
         paths=paths,
         problem=ProblemConfig(**problem_data),
@@ -227,6 +273,7 @@ def load_config(path: str | Path) -> AppConfig:
         dielectric=DielectricConfig(**data["dielectric"]),
         postprocess=PostprocessConfig(**postprocess_data),
         safety=SafetyConfig(**safety_data),
+        zero_temperature=ZeroTemperatureConfig(**zero_data),
     )
     validate_runtime_dimensions(config.problem)
     return config

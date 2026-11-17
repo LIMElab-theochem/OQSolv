@@ -77,6 +77,13 @@ Variants are: `ss_pol` (SS-pol), `full_nodisp_nodiss`, `full_nodiss`, `full`,
 `first_full`, `first_full_nodisp_nodiss`, `first_full_nodiss`, `bo` (BO-sol),
 `cutoff`, and `fit_cutoff`.
 
+Frequency-dependent variants include the additive T -> 0+ Hamiltonian
+contribution by default, including the variants without dissipation and
+without dispersion. Set `[zero_temperature] enabled = false` only for an
+explicit comparison without that term. `K_d`, BO-sol, SS-pol and cavity work
+retain their definitions. Pole preparation/caching is controlled in TOML;
+the execution command is unchanged.
+
 ### `run` overrides
 
 ```bash

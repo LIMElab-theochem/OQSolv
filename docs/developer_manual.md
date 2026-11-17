@@ -414,6 +414,51 @@ The only stage that should control the rest of the workflow is the model and
 cache state. A change in the coupling object must invalidate any cached inertial
 representation derived from it.
 
+### Frequency-dependent stationary-Hamiltonian contribution
+
+`models/pcm_correction.py` converts each actual cavity eigenvalue to
+`C_i=(2*pi+Lambda_i)/(2*pi-Lambda_i)`. It prepares immutable `PoleResidues`
+caches before electronic self-consistency, using only the optical dielectric
+continuation. Close eigenvalues are not merged; exact repeated constants can
+share roots. Known optical dielectric pole orders fix the total number of
+finite zeros for the rational response; all must be resolved in the lower
+half-plane box with complete independently confirmed pairs. Failed counts,
+unlocated roots or missing partners stop preparation and write a failed-mode
+manifest rather than silently dropping a contribution.
+
+The shared solver accepts an optional `stationary_coefficient` callback.
+Its contraction has **no** implicit prefactor: PCM supplies
+`-0.5*K.real+Delta` for each RI state and geometry mode. The imaginary
+kernel and its low-temperature dissipation factor still use the original
+contraction. The same callback applies to `full`, `full_nodiss`,
+`full_nodisp_nodiss` and their first-iteration variants; the no-dispersion
+restriction is applied consistently to both stationary terms. In particular,
+Delta is zero at zero trial frequency, but can enter that approximation
+during self-consistency.
+
+This is not a redefinition of `K_d`. `build_kernel_from_lambda`, the optical
+average, BO-sol, SS-pol, inertial construction and cavity-work postprocessing
+are unchanged. A static-only run never prepares poles. The frozen-coordinate
+debug route requires the correction to be disabled because its channels
+are not geometry modes. Onsager callers retain the original solver input.
+
+Automatic bounds use the optical oscillator frequencies, strengths and
+damping. Missing roots can expand the box; grid cell counts increase with
+the expansion so initial spacings do not coarsen. Global refinement is
+bounded by `max_refinements`, domain expansion by `max_domain_expansions`.
+All tolerances are exposed in `ZeroTemperatureConfig`. Common vector epsilon
+and derivative evaluations are reused across modes with bounded LRU caches;
+the finite-difference stencil itself uses the raw epsilon. Per-mode roots
+and residues persist in checksummed, content-keyed JSON files. Keys include
+the dielectric parameters, numerical options and hashes of the numerical
+implementation. Loading also rechecks pole count, pairing and root residuals.
+A new manifest is written for every preparation, including cache hits.
+
+`PCMFrequencyResponse` shares the last trial-frequency evaluation between
+the real and imaginary callbacks and reuses each mode's residues over all
+RI states and self-consistent iterations. State selection does not alter
+the geometry-mode root preparation.
+
 ### Basis and artifact invariants
 
 The following conventions are part of the scientific interface:

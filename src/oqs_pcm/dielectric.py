@@ -18,7 +18,18 @@ class DielectricModel:
         """Evaluate the complex dielectric function from the Mathematica model."""
 
         omega_hartree = np.asarray(omega_hartree, dtype=float)
-        x = omega_hartree * self.hartree_to_ev
+        return self._evaluate(omega_hartree, include_ir)
+
+    def epsilon_complex(self, z_hartree: np.ndarray | complex, include_ir: bool = True) -> np.ndarray:
+        """Analytic continuation: replace real omega by complex z (Hartree).
+
+        The rational Debye/Lorentz expression has no branch cuts. The public
+        epsilon() interface remains a complex function of real frequencies.
+        """
+        return self._evaluate(np.asarray(z_hartree, dtype=complex), include_ir)
+
+    def _evaluate(self, frequency: np.ndarray, include_ir: bool) -> np.ndarray:
+        x = frequency * self.hartree_to_ev
         eps = np.ones_like(x, dtype=complex)
 
         if include_ir:
@@ -34,6 +45,28 @@ class DielectricModel:
             eps += numerator / denominator
 
         return eps
+
+    def complex_poles(self, include_ir: bool = True) -> tuple[tuple[complex, int], ...]:
+        """Return poles and their orders, in Hartree, for the same response.
+
+        A shared pole of several summands retains its maximum order; orders
+        are not added. Inactive oscillators contribute no poles.
+        """
+        poles: dict[complex, int] = {}
+        if include_ir:
+            for c, g in zip(self.debye_c, self.debye_g, strict=True):
+                if c != 0 and g != 0:
+                    poles[complex(-1j / (g * self.hartree_to_ev))] = 1
+        start = 0 if include_ir else self.optical_drude_start_index - 1
+        for w, c, g in zip(self.drude_w[start:], self.drude_c[start:], self.drude_g[start:], strict=True):
+            if c == 0 or w == 0:
+                continue
+            d = np.sqrt(complex(4 * w * w - g * g))
+            order = 2 if d == 0 else 1
+            for sign in (-1, 1):
+                p = complex((-1j * g + sign * d) / (2 * self.hartree_to_ev))
+                poles[p] = max(poles.get(p, 0), order)
+        return tuple(poles.items())
 
     def epsilon_static(self) -> float:
         return float(np.real(self.epsilon(0.0, include_ir=True)))

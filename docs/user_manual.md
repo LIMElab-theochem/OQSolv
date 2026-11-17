@@ -250,6 +250,39 @@ OQSolv will also perform the same safety checks automatically before allocating
 the dense normal-mode potential arrays or writing the large normal-mode
 potential text file.
 
+### Frequency-dependent stationary correction
+
+Frequency-dependent PCM calculations include the T -> 0+ contribution by
+default. For each geometry mode, OQSolv uses
+`C_i=(2*pi+Lambda_i)/(2*pi-Lambda_i)` to find the roots of `epsilon(z)+C_i`
+and evaluates the additional stationary coefficient `Delta_i(omega)`.
+This contributes to `full`, `full_nodiss`, `full_nodisp_nodiss` and their
+first-iteration variants. It does not redefine the optical kernel `K_d`:
+BO-sol, SS-pol, the inertial reference and cavity work remain unchanged.
+
+```toml
+[zero_temperature]
+enabled = true
+# omega_max = 7.0       # Hartree; omitted means automatic bounds.
+# cache_dir = "./poles" # Optional shared pole cache across solver runs.
+grid_real = 72
+grid_imag = 12
+refinements = 3
+max_refinements = 5
+```
+
+The fast dielectric response excludes Debye and infrared terms, as in the
+existing dynamic PCM calculation. Preparation searches every geometry mode,
+confirms symmetric pole pairs and includes imaginary-axis poles once.
+Unresolved modes stop the run with a diagnostic; no partial pole sum is used.
+The default cache is `output_dir/zero_temperature/`. Its keys include the
+mode constant, dielectric parameters, numerical settings and implementation;
+each run writes a separate mode manifest. A shared `cache_dir` therefore
+does not reuse roots from a different dielectric or cavity mode by mistake.
+Use `enabled = false` only when explicitly comparing against the formulation
+without the additional contribution. Generated normal-mode or inertial
+normal-mode potentials are required for the correction.
+
 Render all integrated figures from a directory of figure-ready text files:
 
 ```bash

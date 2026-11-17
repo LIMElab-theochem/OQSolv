@@ -198,6 +198,25 @@ def resolve_kernel(
     return np.asarray(kernel)
 
 
+def build_stationary_hamiltonian_shift(potential, coefficient, n, state_index=None):
+    """Contract the COMPLETE real stationary coefficient, without a prefactor.
+
+    PCM supplies -Re(K)/2 + Delta in geometry-mode order. Keep the existing
+    -1/2 kernel contractions for dissipation and callers without this input.
+    No complex conjugation enters the complex-symmetric OQS contraction.
+    """
+    coefficient=np.asarray(coefficient)
+    tensor=potential[:n]
+    if state_index is not None:
+        row=coefficient if coefficient.ndim==1 else coefficient[state_index]
+        value=np.einsum('it,t,jt->ij',tensor[:,state_index],row,tensor[:,state_index],optimize=True)
+    else:
+        if coefficient.ndim==1:
+            coefficient=np.broadcast_to(coefficient,tensor.shape[1:])
+        value=np.einsum('ikt,kt,jkt->ij',tensor,coefficient,tensor,optimize=True)
+    return np.asarray(value,dtype=complex)
+
+
 def solve_state_specific_energy_iteratively(
     base_h: np.ndarray,
     potential: np.ndarray,
@@ -209,6 +228,7 @@ def solve_state_specific_energy_iteratively(
     mixing_window: int,
     diagonal_only: bool = False,
     first_iteration_only: bool = False,
+    stationary_coefficient: np.ndarray | callable | None = None,
 ) -> tuple[complex, np.ndarray]:
     """Run the repeated self-consistent state loop used in the .m scripts.
 
@@ -226,7 +246,11 @@ def solve_state_specific_energy_iteratively(
             trial_energy = float(np.mean(history[-mixing_window:]))
 
         resolved_real_kernel = resolve_kernel(kernel_real, state_index, trial_energy)
-        if diagonal_only:
+        if stationary_coefficient is not None:
+            real_shift=build_stationary_hamiltonian_shift(
+                potential,resolve_kernel(stationary_coefficient,state_index,trial_energy),
+                base_h.shape[0],state_index if diagonal_only else None)
+        elif diagonal_only:
             if resolved_real_kernel.ndim == 1:
                 real_shift = build_reference_state_only_hamiltonian_shift(
                     potential, resolved_real_kernel, base_h.shape[0], state_index
@@ -305,6 +329,7 @@ def solve_state_specific_family(
     cfg: SolverConfig,
     diagonal_only: bool = False,
     first_iteration_only: bool = False,
+    stationary_coefficient: np.ndarray | callable | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Run one of the repeated state-by-state approximations."""
 
@@ -325,6 +350,7 @@ def solve_state_specific_family(
             mixing_window=cfg.mixing_window,
             diagonal_only=diagonal_only,
             first_iteration_only=first_iteration_only,
+            stationary_coefficient=stationary_coefficient,
         )
         new_energies[state_index] = energy
         new_states[state_index, :] = state

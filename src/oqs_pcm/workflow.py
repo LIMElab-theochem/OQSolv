@@ -21,6 +21,7 @@ from oqs_pcm.io import (
     io_write_vector,
 )
 from oqs_pcm.models.pcm import build_pcm_kernels
+from oqs_pcm.models.pcm_correction import PCMFrequencyResponse, prepare_pcm_mode_corrections
 from oqs_pcm.memory import (
     enforce_disk_estimate,
     enforce_memory_estimate,
@@ -387,8 +388,11 @@ def solve_oqs_pcm(
         optical_window_ev=(config.problem.optical_window_min_ev, config.problem.optical_window_max_ev),
     )
     lambda_values = io_load_pcm_lambda_eigenvalues(config.paths.lambda_file)
+    frequency_response = None
 
     def build_dynamic_pcm_kernel(_: int, trial_energy: float) -> np.ndarray:
+        if frequency_response is not None:
+            return frequency_response.kernel(trial_energy)
         omega = trial_energy - ri_energies
         # Dynamic OQS branches use only the non-inertial dielectric response.
         eps_values = dielectric.epsilon(omega, include_ir=False)
@@ -465,6 +469,25 @@ def solve_oqs_pcm(
         "fit_cutoff",
     }
 
+    frequency_variants={'full_nodisp_nodiss','full_nodiss','full',
+                        'first_full','first_full_nodisp_nodiss','first_full_nodiss'}
+    stationary_coefficient=None
+    if config.zero_temperature.enabled and variant_set & frequency_variants:
+        if config.execution.potential_basis=='frozen':
+            raise ValueError('The T -> 0+ correction requires geometry-mode potentials; '
+                'use normal_mode or normal_mode_inertial. The frozen debug route '
+                'requires zero_temperature.enabled = false.')
+        if reduced_potential.shape[-1]!=len(lambda_values):
+            raise ValueError('The geometry-mode potential and Lambda must have the same mode count.')
+        def progress(index,total,C,status):
+            if index%10==0 or index==total-1:
+                print(f'T -> 0+ PCM mode {index+1}/{total}: C={C:.9g} ({status})',flush=True)
+        corrections=prepare_pcm_mode_corrections(lambda_values,dielectric,config.zero_temperature,
+            output_dir,evaluation_cache_bytes=min(512*1024**2,int(config.safety.max_memory_gb*1024**3*.04)),
+            progress=progress)
+        frequency_response=PCMFrequencyResponse(lambda_values,dielectric,ri_energies,corrections)
+        stationary_coefficient=frequency_response.stationary_coefficient
+
     results: dict[str, tuple[np.ndarray, np.ndarray]] = {}
 
     if "ss_pol" in variant_set:
@@ -485,6 +508,7 @@ def solve_oqs_pcm(
             kernel_imag=None,
             cfg=solver_cfg,
             diagonal_only=True,
+            stationary_coefficient=stationary_coefficient,
         )
     if "full_nodiss" in variant_set:
         results["full_nodiss"] = solve_state_specific_family(
@@ -495,6 +519,7 @@ def solve_oqs_pcm(
             kernel_real=lambda state_index, trial_energy: np.real(build_dynamic_pcm_kernel(state_index, trial_energy)),
             kernel_imag=None,
             cfg=solver_cfg,
+            stationary_coefficient=stationary_coefficient,
         )
     if "full" in variant_set:
         results["full"] = solve_state_specific_family(
@@ -505,6 +530,7 @@ def solve_oqs_pcm(
             kernel_real=lambda state_index, trial_energy: np.real(build_dynamic_pcm_kernel(state_index, trial_energy)),
             kernel_imag=lambda state_index, trial_energy: np.imag(build_dynamic_pcm_kernel(state_index, trial_energy)),
             cfg=solver_cfg,
+            stationary_coefficient=stationary_coefficient,
         )
     if "first_full" in variant_set:
         results["first_full"] = solve_state_specific_family(
@@ -516,6 +542,7 @@ def solve_oqs_pcm(
             kernel_imag=lambda state_index, trial_energy: np.imag(build_dynamic_pcm_kernel(state_index, trial_energy)),
             cfg=solver_cfg,
             first_iteration_only=True,
+            stationary_coefficient=stationary_coefficient,
         )
     if "first_full_nodisp_nodiss" in variant_set:
         results["first_full_nodisp_nodiss"] = solve_state_specific_family(
@@ -528,6 +555,7 @@ def solve_oqs_pcm(
             cfg=solver_cfg,
             diagonal_only=True,
             first_iteration_only=True,
+            stationary_coefficient=stationary_coefficient,
         )
     if "first_full_nodiss" in variant_set:
         results["first_full_nodiss"] = solve_state_specific_family(
@@ -539,6 +567,7 @@ def solve_oqs_pcm(
             kernel_imag=None,
             cfg=solver_cfg,
             first_iteration_only=True,
+            stationary_coefficient=stationary_coefficient,
         )
     if "bo" in variant_set:
         results["bo"] = solve_born_oppenheimer_limit(base_h, reduced_potential, kernels.optical_kernel, solver_cfg)

@@ -459,6 +459,51 @@ the real and imaginary callbacks and reuses each mode's residues over all
 RI states and self-consistent iterations. State selection does not alter
 the geometry-mode root preparation.
 
+#### Current root-preparation interface and responsibilities
+
+Root finding, root diagnostics and electronic solving are distinct stages:
+
+1. `epsilon_roots.find_epsilon_roots` returns actual zeros observed on the
+   searched rectangle, local count status and location diagnostics.
+2. `epsilon_roots_reconstruction` obtains analytic fit poles, reduces shared
+   Laurent terms and compares the direct fit against a product built from
+   the actual observed zeros. Reconstruction must not replace an unobserved
+   root with a reflected partner. Its PDF contains real/imaginary overlays,
+   root counts, maximum discrepancy and the frequency of that discrepancy.
+3. `prepare_pcm_mode_corrections` converts each Lambda to C, validates complete
+   paired response poles and persists roots/residues before electronic solving.
+4. `PCMFrequencyResponse` consumes those residues at the trial frequencies.
+
+The zeros of `epsilon+C` are poles of the PCM response. They are distinct
+from the analytic poles of `epsilon`, which enter the argument-principle
+counts and the rational reconstruction denominator. Keep both conventions
+explicit in file schemas and user-facing output.
+
+At present, stages 3–4 run through `solve_oqs_pcm`; stages 1–2 have Python
+interfaces and developer validation entry points, but no unified public
+root-only CLI. Do not document proposed command names as executable until
+their parser and workflow are implemented. The proposed public contracts
+are recorded in [Root-mode interface proposal](root_modes_design.md).
+
+A preparation-only entry point must not load electronic energies, potentials,
+dipoles or an inertial state cache. It should call the same per-mode cache
+builder used downstream, and preserve the same matching/validation rules.
+Changing its output directory must not change the identity of a physical
+cache entry. A user-specified-C validation requires only dielectric and search
+parameters; it must not require a molecular cavity.
+
+For the cell winding W, the nearest integer n is only a candidate. Acceptance
+requires `abs(W-n) <= integer_tol + u`, where `u` is the sum of edge quadrature
+error estimates divided by `2*pi`. All four edge quadratures must converge
+and `u < 0.25` turns. Otherwise the cell count stays pending. These are
+numerical error estimates, not rigorous analytic bounds. A stable count of
+one with no accepted Newton candidate is instead a zero pending location.
+
+An optical-response cache and a complete-response diagnostic are distinct.
+Only the optical response currently enters the PCM correction. Neither an
+inertial cache nor a visually satisfactory reconstruction of another response
+is sufficient input for that correction.
+
 ### Basis and artifact invariants
 
 The following conventions are part of the scientific interface:

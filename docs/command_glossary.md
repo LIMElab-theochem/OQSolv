@@ -46,7 +46,8 @@ Build/load the normal-mode potential and solve only the complete inertial refere
 oqs-pcm run CONFIG.toml --mode solve
 ```
 
-Run the configured OQS-PCM solver variants without preprocessing.
+Run the configured OQS-PCM solver variants. Basis and potential regeneration
+still follow the execution switches in the TOML.
 
 For intermediate reuse of an inertial state cache when transformed artifacts
 were not written, keep `potential_basis = "normal_mode"` in the TOML and run:
@@ -84,6 +85,37 @@ explicit comparison without that term. `K_d`, BO-sol, SS-pol and cavity work
 retain their definitions. Pole preparation/caching is controlled in TOML;
 the execution command is unchanged.
 
+### Dielectric-root preparation and reuse
+
+```bash
+oqs-pcm run CONFIG.toml --mode solve --variants full_nodisp_nodiss full_nodiss full
+```
+
+Validate/reuse compatible optical-response roots, calculate missing entries,
+then solve the selected frequency-dependent variants. This is the default
+when `[zero_temperature].enabled = true` (also the default when omitted).
+
+Share a root preparation between calculations through the TOML:
+
+```toml
+[zero_temperature]
+cache_dir = "./shared_dielectric_roots"
+```
+
+```bash
+oqs-pcm run CONFIG.toml --mode solve --variants full --diagonalization-states 10 --resolution-of-identity-states 50 --corrected-states 10
+```
+
+Reuse compatible roots while changing electronic state spaces, provided the
+configured input contains at least 50 states. Root reuse is independent of
+inertial-cache reuse. BO-sol, SS-pol, cutoff-only and inertial-only runs do
+not require this root preparation.
+
+The public root-only commands and strict cache-only policy are still a
+[design proposal](root_modes_design.md), not available CLI options. For
+existing Python validation entry points, see the
+[root-validation guide](epsilon_roots_validation.md).
+
 ### `run` overrides
 
 ```bash
@@ -107,7 +139,7 @@ no explicit `--dipoles` override, postprocessing automatically uses
 `--inertial-dipoles` when cache reuse is enabled.
 
 ```bash
-oqs-pcm run CONFIG.toml --selected-states 1 5 --diagonalization-states 5 --resolution-of-identity-states 5 --corrected-states 5
+oqs-pcm run CONFIG.toml --selected-states 1 5 --diagonalization-states 2 --resolution-of-identity-states 2 --corrected-states 2
 ```
 
 Override selected one-based states and the three solver-space sizes.
@@ -119,6 +151,9 @@ oqs-pcm run CONFIG.toml --potential-basis normal_mode_inertial
 ```
 
 Choose frozen, generated normal-mode, or already transformed inertial normal-mode potentials.
+The frozen-coordinate route is a developer validation option. Frequency-dependent
+calculations on that route require `[zero_temperature].enabled = false`, because
+the additive correction uses geometry-mode channels.
 
 Each execution switch accepts both forms, `--OPTION` and `--no-OPTION`:
 `build-cavity-mode-basis`, `build-potential-modes`, `solve-inertial-basis`,

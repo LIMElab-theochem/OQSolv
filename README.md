@@ -89,6 +89,24 @@ is needed for direct inertial-basis oscillator-strength postprocessing. For
 absolute level energies, also provide the one-line ground-state offset through
 `paths.inertial_energy_offset`.
 
+### Frequency-dependent calculations and root reuse
+
+The dielectric-dependent variants prepare the zeros of `epsilon(z)+C_i`,
+with `C_i=(2*pi+Lambda_i)/(2*pi-Lambda_i)`, before electronic iteration.
+Validated roots and residues are reused automatically; missing compatible
+entries are calculated. To share this preparation between calculations, set
+`[zero_temperature].cache_dir` to the same directory in their TOML files.
+Changing the electronic RI or diagonalization space does not itself change
+these dielectric roots. The pole cache is independent of the inertial cache.
+
+The additional `Delta_i` enters the stationary Hamiltonian of `full`,
+`full_nodiss`, `full_nodisp_nodiss` and their first-iteration variants.
+`K_d`, BO-sol, SS-pol, cutoff approximations, inertial construction and
+cavity work retain their existing definitions. See the
+[user manual](docs/user_manual.md#frequency-dependent-stationary-correction)
+for configuration, outputs and reuse rules, and the
+[root-validation guide](docs/epsilon_roots_validation.md) for developer checks.
+
 ## Theory
 
 OQS-PCM extends traditional continuum solvation by treating the solvent
@@ -108,6 +126,9 @@ self-consistent polarization to the Born-Oppenheimer solvation limit.
   OQSolv, postprocess outputs, and generate figures.
 - `docs/developer_manual.md`: internal structure, scientific layering, solver
   variants, data flow, and extension guidelines.
+- `docs/command_glossary.md`: compact list of implemented commands and run modes.
+- `docs/root_modes_design.md`: proposed standalone root-preparation interface;
+  its new commands are not implemented yet.
 - `example_config.toml`: configuration template.
 
 ## Testing

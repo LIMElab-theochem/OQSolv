@@ -259,6 +259,8 @@ and evaluates the additional stationary coefficient `Delta_i(omega)`.
 This contributes to `full`, `full_nodiss`, `full_nodisp_nodiss` and their
 first-iteration variants. It does not redefine the optical kernel `K_d`:
 BO-sol, SS-pol, the inertial reference and cavity work remain unchanged.
+`cutoff` and `fit_cutoff` also retain their existing optical-kernel treatment.
+These calculations do not prepare dielectric roots when run on their own.
 
 ```toml
 [zero_temperature]
@@ -282,6 +284,46 @@ does not reuse roots from a different dielectric or cavity mode by mistake.
 Use `enabled = false` only when explicitly comparing against the formulation
 without the additional contribution. Generated normal-mode or inertial
 normal-mode potentials are required for the correction.
+
+#### Preparation and reuse in the current command interface
+
+Run the frequency-dependent variants with the normal solver command:
+
+```bash
+oqs-pcm run my_calculation.toml --mode solve --variants full_nodisp_nodiss full_nodiss full
+```
+
+OQSolv first validates and reuses compatible pole files in `cache_dir`, then
+calculates missing entries. This happens automatically with the default
+`enabled = true`; no separate preparation command is required. A failed or
+incomplete mode stops the run before the electronic iteration starts.
+
+For subsequent calculations, point to the existing root directory:
+
+```toml
+[zero_temperature]
+cache_dir = "./shared_dielectric_roots"
+```
+
+Keep this setting in each TOML that should share the roots. Reuse requires
+compatible `C_i`, dielectric parameters, response selection, numerical settings
+and numerical implementation. Different RI sizes, diagonalization sizes or
+numbers of corrected electronic states can reuse the same compatible roots.
+The root directory does not replace the molecular potential, energies or
+inertial-state inputs needed by the solver. It is also distinct from
+`reuse_inertial_cache` and the inertial artifact directory.
+
+Each root file stores validated pole/residue data and the search diagnostic.
+Each preparation writes a new `modes_*.json` manifest mapping geometry modes,
+their actual `Lambda_i` and `C_i`, and the files used. Existing compatible
+entries need not be recalculated after changing electronic state spaces.
+
+The current public CLI prepares roots as part of the solver. It does not yet
+provide a root-only command for a user-specified `C` or a standalone preparation
+of all cavity modes. Likewise, the rational-reconstruction PDFs used for
+validation are not generated automatically by `run`; the existing developer
+validation tools are described separately in
+[Root search and validation](epsilon_roots_validation.md).
 
 Render all integrated figures from a directory of figure-ready text files:
 

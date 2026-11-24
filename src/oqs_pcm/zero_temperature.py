@@ -1,8 +1,9 @@
-"""Paired-pole evaluation of the T -> 0+ diagonal correction.
+"""Paired-pole evaluation of the low-temperature geometry correction.
 
-This numerical helper is not connected to the stationary solver. It assumes
-epsilon(-z*)=epsilon(z)* and requires independently confirmed roots on both
-sides of the full search rectangle before exploiting that symmetry.
+It assumes epsilon(-z*)=epsilon(z)* and requires independently confirmed
+roots on both sides of the full search rectangle before exploiting that
+symmetry. The solver uses this module's real correction in the stationary
+coefficient while retaining its existing imaginary-kernel contribution.
 """
 from dataclasses import dataclass
 
@@ -15,9 +16,9 @@ from .epsilon_roots import SearchResult, make_dielectric_derivative, pair_roots
 class PoleResidues:
     """One right-hand representative per confirmed pair; axial poles once.
 
-    Residues are r=(1+C)/(2i*epsilon_prime), not Res(K) or Res(-K).
-    The companion of a right-hand pole p has exactly location -p* and
-    residue r*. No second derivative evaluation is performed there.
+    Residues are r=Res[K]/(2i)=(1+C)/(2i*epsilon_prime), where
+    K=-(epsilon-1)/(epsilon+C). The companion of a right-hand pole p has
+    location -p* and residue r*. No second derivative evaluation is needed.
     """
     right_poles: tuple[complex, ...]
     right_residues: tuple[complex, ...]
@@ -25,25 +26,24 @@ class PoleResidues:
     axis_residues: tuple[float, ...]
 
     def delta(self, omega):
-        """Evaluate paired contributions directly as 2*Re(term_right)."""
+        """Evaluate the no-Matsubara approximation from complete pole pairs.
+
+        This replaces the logarithmic T -> 0+ sum. Imaginary-axis poles are
+        unsupported and raise explicitly rather than being dropped.
+        """
         values = np.asarray(omega)
         if not np.isrealobj(values) or not np.all(np.isfinite(values)):
             raise ValueError("omega must be real and finite.")
         values = values.astype(float)
-        result = np.zeros_like(values)
-        nonzero = values != 0
-        if not np.any(nonzero):
-            return float(result) if result.ndim == 0 else result
-        w = values[nonzero]
-        total = np.zeros_like(w)
+        if self.axis_poles:
+            raise NotImplementedError(
+                "The no-Matsubara approximation does not support lower-half-plane "
+                f"poles on or numerically indistinguishable from the imaginary axis: {self.axis_poles!r}"
+            )
+        total = np.zeros(values.shape, dtype=complex)
         for p, r in zip(self.right_poles, self.right_residues):
-            log = (np.log(np.hypot(p.real, -p.imag)/abs(w))
-                   + 1j*np.arctan2(p.real, -p.imag))
-            total += 2*np.real(r*log/(w*w-p*p))
-        for p, r in zip(self.axis_poles, self.axis_residues):
-            # p=-i*Gamma: logarithm and denominator are real. Include once.
-            total += r*np.log((-p.imag)/abs(w))/(w*w+p.imag*p.imag)
-        result[nonzero] = (2*w/np.pi)*total
+            total += r/(values-p) - r.conjugate()/(values+p.conjugate())
+        result = -np.imag(total)
         return float(result) if result.ndim == 0 else result
 
 

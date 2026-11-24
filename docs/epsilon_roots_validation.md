@@ -122,25 +122,27 @@ JSON returns `L_W`, `R_D`, their complex difference and modulus, the number
 of roots included, individual roots/residues, bounds, count history, shifts,
 quadrature estimates, cutoff/tolerance changes and flags for every `C,t` pair.
 
-## Paired diagonal correction helper
+## Paired no-Matsubara correction helper
 
 `zero_temperature.prepare_pole_residues(epsilon, C, search)` requires a
 stable search with known pole orders, no pending cells/edges and complete
 pairs. Supply the same `epsilon_prime` callback if the search used a custom
 derivative. The default reuses the search's local derivative settings,
 including its recorded dielectric poles and frequency scale.
-It computes `r=(1+C)/(2j*epsilon_prime(p))` only at the right-hand
-representative and at each imaginary-axis pole. The companion is exactly
-`-p.conjugate()` with residue `r.conjugate()`.
+It computes `r=(1+C)/(2j*epsilon_prime(p)) = Res[K]/(2j)` only at the
+right-hand representative, where `K=-(epsilon-1)/(epsilon+C)`. The companion
+is exactly `-p.conjugate()` with residue `r.conjugate()`.
 
-The returned immutable cache evaluates `delta(omega)` using
-`2*Re[r*log(1j*p/abs(omega))/(omega**2-p**2)]` once per confirmed pair,
-plus each axial term once, multiplied by `2*omega/pi`. It sets zero-frequency
-results to zero before evaluating logarithms. Partial or duplicate roots are
-rejected. `models.pcm_correction` now connects this helper to the PCM stationary
-Hamiltonian as an additive contribution. The optical kernel itself and the
-dissipative term remain unchanged; see the developer manual for integration
-and persistent per-mode cache details.
+The returned immutable cache evaluates the debug approximation
+`delta(omega)=-Im sum_pairs [r/(omega-p)-conj(r)/(omega+conj(p))]` once per
+confirmed pair. It evaluates zero frequency directly; a complete pair must
+cancel to numerical precision. Imaginary-axis poles are unsupported and raise
+an explicit error; they are never omitted or assigned `sign(Re(p))=0`.
+Partial or duplicate roots are rejected. `models.pcm_correction` substitutes
+this real correction in the stationary coefficient. The imaginary kernel and
+the existing dissipation term remain unchanged, so this approximation does not
+remove Matsubara contributions from the entire complex kernel. See the
+developer manual for integration and persistent per-mode cache details.
 
 The water regression retains a continuous turn of approximately -3.257155 rad
 where the endpoint argument is +3.026030 rad. Its neighboring cell counts

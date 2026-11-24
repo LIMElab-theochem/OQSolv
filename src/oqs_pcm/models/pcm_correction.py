@@ -215,6 +215,15 @@ def prepare_pcm_mode_corrections(lambda_values,dielectric,options,output_dir,*,
                 diagnostic=_json_value(search)
                 data=_cache_data(cache)
                 _write_json(path,dict(inputs=inputs,residues=data,checksum=_digest(data),search=diagnostic))
+            if cache.axis_poles:
+                diagnostic=dict(mode=index+1,Lambda=float(lam),C=C,
+                                unsupported_imaginary_axis_poles=cache.axis_poles)
+                manifest['failure']=diagnostic
+                raise RuntimeError(
+                    f'No-Matsubara correction is unsupported for PCM mode {index+1}, '
+                    f'C={C:.16g}: lower-half-plane pole(s) on or numerically '
+                    f'indistinguishable from the imaginary axis: {cache.axis_poles!r}'
+                )
             exact[C]=(cache,diagnostic)
             caches.append(cache)
             manifest['modes'].append(dict(mode=index+1,Lambda=float(lam),C=C,cache_file=str(path),

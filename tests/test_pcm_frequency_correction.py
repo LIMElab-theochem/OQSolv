@@ -57,12 +57,13 @@ def analytic_delta(dielectric,C,omega):
     A=dielectric.drude_c[0]*w0*w0
     poles=np.roots([1,1j*g,-w0*w0-A/(1+C)])
     result=np.zeros_like(omega,dtype=complex)
-    nz=omega!=0
     for p in poles:
+        if abs(p.real)<1e-12:
+            raise ValueError('The no-Matsubara approximation does not support axis poles.')
         derivative=A*(2*p+1j*g)/(w0*w0-p*p-1j*g*p)**2
         r=(1+C)/(2j*derivative)
-        result[nz]+=2*omega[nz]/np.pi*r*np.log(1j*p/abs(omega[nz]))/(omega[nz]**2-p*p)
-    return result.real
+        result+=np.sign(p.real)*r/(omega-p)
+    return -result.imag
 
 
 def test_mode_constant_matches_existing_pcm_kernel():
@@ -151,6 +152,16 @@ def test_static_only_run_does_not_prepare_poles(tmp_path,monkeypatch):
     monkeypatch.setattr('oqs_pcm.workflow.prepare_pcm_mode_corrections',forbidden)
     solve_oqs_pcm(config,{'ss_pol','bo'})
     assert not (tmp_path/'poles').exists()
+
+
+def test_mode_preparation_reports_unsupported_axis_poles(tmp_path):
+    config,*_=small_config(tmp_path)
+    config.dielectric.drude_g=[42.]
+    config.zero_temperature.max_domain_expansions=1
+    dielectric=build_dielectric_model(config.dielectric)
+    with pytest.raises(RuntimeError,match='unsupported for PCM mode 1.*imaginary axis'):
+        prepare_pcm_mode_corrections(np.array([0.]),dielectric,
+                                    config.zero_temperature,tmp_path)
 
 
 def test_cavity_work_is_independent_of_frequency_correction(tmp_path):

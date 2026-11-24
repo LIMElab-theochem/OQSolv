@@ -252,15 +252,23 @@ potential text file.
 
 ### Frequency-dependent stationary correction
 
-Frequency-dependent PCM calculations include the T -> 0+ contribution by
-default. For each geometry mode, OQSolv uses
-`C_i=(2*pi+Lambda_i)/(2*pi-Lambda_i)` to find the roots of `epsilon(z)+C_i`
-and evaluates the additional stationary coefficient `Delta_i(omega)`.
-This contributes to `full`, `full_nodiss`, `full_nodisp_nodiss` and their
-first-iteration variants. It does not redefine the optical kernel `K_d`:
-BO-sol, SS-pol, the inertial reference and cavity work remain unchanged.
-`cutoff` and `fit_cutoff` also retain their existing optical-kernel treatment.
-These calculations do not prepare dielectric roots when run on their own.
+The `extra_dispersion_no_matsubara` branch is a debug approximation to the
+real stationary correction. For each geometry mode it uses
+`C_i=(2*pi+Lambda_i)/(2*pi-Lambda_i)`, finds the roots of `epsilon(z)+C_i`,
+and evaluates the geometry/material pole sum
+`Delta_i_no_mats(omega)=-Im[sum_p sign(Re(p))*r_ip/(omega-p)]`.
+This replaces the logarithmic `Delta_i` term in the real stationary
+coefficient; it is not added on top of it. Poles on or numerically
+indistinguishable from the negative imaginary axis are reported as unsupported
+and stop the run. The existing imaginary-kernel contribution and dissipation
+are unchanged; this branch does not remove Matsubara contributions from the
+entire complex kernel.
+
+The approximation enters `full`, `full_nodiss`, `full_nodisp_nodiss` and their
+first-iteration variants. It does not redefine `K_d`: BO-sol, SS-pol, the
+inertial reference and cavity work remain unchanged. `cutoff` and `fit_cutoff`
+retain their existing optical-kernel treatment. Static-only calculations do
+not prepare dielectric roots.
 
 ```toml
 [zero_temperature]
@@ -274,9 +282,10 @@ max_refinements = 5
 ```
 
 The fast dielectric response excludes Debye and infrared terms, as in the
-existing dynamic PCM calculation. Preparation searches every geometry mode,
-confirms symmetric pole pairs and includes imaginary-axis poles once.
-Unresolved modes stop the run with a diagnostic; no partial pole sum is used.
+existing dynamic PCM calculation. Preparation searches every geometry mode
+and confirms symmetric pole pairs. Unresolved modes or unsupported
+imaginary-axis poles stop the run with a diagnostic; no partial pole sum is
+used.
 The default cache is `output_dir/zero_temperature/`. Its keys include the
 mode constant, dielectric parameters, numerical settings and implementation;
 each run writes a separate mode manifest. A shared `cache_dir` therefore

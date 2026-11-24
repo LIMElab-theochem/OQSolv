@@ -23,10 +23,10 @@ different levels of approximation and computational cost.
 
 ## Features
 
-- Full frequency-dependent OQS-PCM(omega) implementation, including the
-  T -> 0+ stationary-Hamiltonian correction. Its mode-resolved poles are
-  cached; the optical kernel, static limits and cavity work retain their
-  definitions. See [frequency correction](docs/user_manual.md#frequency-dependent-stationary-correction).
+- Debug branch for a low-temperature geometry/material approximation to the
+  real stationary correction. Its mode-resolved poles are cached; the optical
+  kernel and its imaginary contribution remain unchanged. This approximation
+  does not replace the full T -> 0+ correction. See [frequency correction](docs/user_manual.md#frequency-dependent-stationary-correction).
 - Multiple approximation schemes for comparing solute-solvent timescale
   regimes.
 - Modular structure for extending continuum-solvation models.

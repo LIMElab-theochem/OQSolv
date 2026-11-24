@@ -428,9 +428,21 @@ manifest rather than silently dropping a contribution.
 
 The shared solver accepts an optional `stationary_coefficient` callback.
 Its contraction has **no** implicit prefactor: PCM supplies
-`-0.5*K.real+Delta` for each RI state and geometry mode. The imaginary
-kernel and its low-temperature dissipation factor still use the original
-contraction. The same callback applies to `full`, `full_nodiss`,
+`-0.5*K.real+Delta` for each RI state and geometry mode. On branch
+`extra_dispersion_no_matsubara`, `Delta` is replaced by the debug approximation
+`Delta_no_mats(omega)=-Im sum_p sign(Re(p))*r_ip/(omega-p)`, where
+`r_ip=Res[K_ii]/(2j)=(C_i+1)/(2j*epsilon_prime(p))` and
+`K_ii=-(epsilon-1)/(epsilon+C_i)`. The cache stores one right-hand pole per
+confirmed pair; its contribution is evaluated as
+`r/(omega-p)-conj(r)/(omega+conj(p))`. Each pair is used once. Imaginary-axis
+poles, including roots numerically indistinguishable from that axis under the
+root-position tolerance, are unsupported and fail preparation with the mode
+and pole locations reported. The correction is evaluated directly at zero
+frequency; complete pairs cancel to numerical precision. The original
+logarithmic correction is not evaluated on this branch. The imaginary kernel
+and its low-temperature dissipation factor still use the original
+contraction; this is not a removal of Matsubara terms from the whole complex
+kernel. The same callback applies to `full`, `full_nodiss`,
 `full_nodisp_nodiss` and their first-iteration variants; the no-dispersion
 restriction is applied consistently to both stationary terms. In particular,
 Delta is zero at zero trial frequency, but can enter that approximation

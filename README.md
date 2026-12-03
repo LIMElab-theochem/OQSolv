@@ -146,3 +146,10 @@ python -m pytest tests
 - Ciro A. Guido, Light interacting with Molecules in Embeddings (LIME) Lab, Dipartimento di Scienze e Innovazione Tecnologica, Università del Piemonte Orientale,
   [ciro.guido@uniupo.it](mailto:ciro.guido@uniupo.it)
 - Stefano Corni, Nanostructures and biomolecules modeling group, Dipartimento di Scienze Chimiche, Università degli Studi di Padova; S3, Istituto di Nanoscienze, Modena
+
+## Guided HCl tutorial
+
+See [the tutorial](tutorial/README.md) for Linux installation and step-by-step
+cavity-basis, potential-transformation, inertial-reference, and solver exercises.
+Essential source inputs are included once; each exercise has a TOML and commands
+to pass its results to the next step.

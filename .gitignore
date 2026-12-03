@@ -25,3 +25,6 @@ mat_SD.inp
 
 testsuite/hcl_water_pcm/current_*/
 testsuite/hcl_water_pcm/reference/
+
+# Host-created Python environment.
+.venv-host/
